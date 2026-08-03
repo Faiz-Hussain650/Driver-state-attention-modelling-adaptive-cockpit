@@ -51,6 +51,14 @@ const {useState,useEffect,useRef} = React;
 const COLORS = {alert:'#39d353', drowsy:'#f5a623', critical:'#ff4d4f'};
 const cap = s => s ? s[0].toUpperCase()+s.slice(1) : s;
 
+// Works both ways: hit the live API when served by FastAPI; fall back to
+// precomputed static JSON when hosted on GitHub Pages (no backend).
+const STATIC_COUNT = 6;
+async function getJSON(apiPath, staticPath){
+  try{ const r = await fetch(apiPath); if(r.ok) return await r.json(); }catch(e){}
+  return (await fetch(staticPath)).json();
+}
+
 function Timeline({data}){
   const ref = useRef(); const chart = useRef();
   useEffect(()=>{
@@ -125,8 +133,11 @@ function App(){
   const [idx,setIdx]=useState(0);
   const [data,setData]=useState(null);
   const [m,setM]=useState(null);
-  useEffect(()=>{fetch('/metrics').then(r=>r.json()).then(setM);},[]);
-  useEffect(()=>{fetch('/session/simulate?index='+idx).then(r=>r.json()).then(setData);},[idx]);
+  useEffect(()=>{getJSON('metrics','data/metrics.json').then(setM);},[]);
+  useEffect(()=>{
+    const si = ((idx % STATIC_COUNT)+STATIC_COUNT)%STATIC_COUNT;
+    getJSON('session/simulate?index='+idx, 'data/session_'+si+'.json').then(setData);
+  },[idx]);
   if(!data) return <div className="wrap">Loading…</div>;
   const st = data.current_state;
   const col = COLORS[st.fatigue_state];
